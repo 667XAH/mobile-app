@@ -15,6 +15,7 @@ import Button from '../components/Button';
 import Field from '../components/Field';
 import { money, productById } from '../data/shop';
 import { cartCount, cartTotal, clearCart, useCart } from '../store/cart';
+import { createOrder } from '../services/orders';
 import { colors } from '../theme';
 import type { ScreenProps } from '../types';
 
@@ -24,7 +25,7 @@ type Card = { id: string; brand: string; last4: string };
 
 const brandOf = (num: string) => (num.startsWith('4') ? 'Visa' : num.startsWith('5') ? 'Mastercard' : 'Карта');
 
-export default function Checkout({ back, reset }: ScreenProps) {
+export default function Checkout({ back, reset, go }: ScreenProps) {
   const { top, bottom } = useSafeAreaInsets();
   const lines = useCart();
   const total = cartTotal(lines);
@@ -41,6 +42,8 @@ export default function Checkout({ back, reset }: ScreenProps) {
   const [expiry, setExpiry] = useState('');
   const [formError, setFormError] = useState('');
   const [orderNo, setOrderNo] = useState<string | null>(null);
+  const [paying, setPaying] = useState(false);
+  const [payError, setPayError] = useState('');
 
   const wallet = Platform.OS === 'ios' ? 'Apple Pay' : 'Google Pay';
   const methodLabel =
@@ -75,14 +78,21 @@ export default function Checkout({ back, reset }: ScreenProps) {
     setFormError('');
   };
 
-  const pay = () => {
-    setOrderNo(String(Math.floor(10000 + Math.random() * 90000)));
+  const pay = async () => {
+    setPaying(true);
+    setPayError('');
+    try {
+      const order = await createOrder(lines, methodLabel);
+      clearCart();
+      setOrderNo(order.number);
+    } catch (e) {
+      setPayError(e instanceof Error ? e.message : 'Не удалось оформить заказ.');
+    } finally {
+      setPaying(false);
+    }
   };
 
-  const finish = () => {
-    clearCart();
-    reset('shop');
-  };
+  const finish = () => reset('shop');
 
   const onStepPress = (i: number) => {
     if (i === 0) back();
@@ -100,6 +110,15 @@ export default function Checkout({ back, reset }: ScreenProps) {
           Номер заказа № {orderNo}. Мы отправили подтверждение на вашу почту и сообщим, когда заказ передадут в доставку.
         </Text>
         <Button title="Продолжить покупки" onPress={finish} style={{ alignSelf: 'stretch', marginTop: 28 }} />
+        <Button
+          title="Мои заказы"
+          variant="outline"
+          onPress={() => {
+            reset('shop');
+            go('orders');
+          }}
+          style={{ alignSelf: 'stretch', marginTop: 10 }}
+        />
       </View>
     );
   }
@@ -207,7 +226,10 @@ export default function Checkout({ back, reset }: ScreenProps) {
         {step === 2 ? (
           <Button title="Продолжить" onPress={() => setStep(3)} disabled={lines.length === 0} />
         ) : (
-          <Button title={`Оплатить ${money(total)}`} onPress={pay} disabled={lines.length === 0} />
+          <>
+            {payError ? <Text style={[s.error, { textAlign: 'center', marginBottom: 8 }]}>{payError}</Text> : null}
+            <Button title={`Оплатить ${money(total)}`} onPress={pay} loading={paying} disabled={lines.length === 0} />
+          </>
         )}
       </View>
 

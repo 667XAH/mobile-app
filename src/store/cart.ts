@@ -1,4 +1,4 @@
-import { createStore } from './createStore';
+import { createStore, isStringArray } from './createStore';
 import { productById } from '../data/shop';
 
 export type Line = {
@@ -18,8 +18,29 @@ const initial: Line[] = [
   { key: 'boots|39|Зелёный', productId: 'boots', size: '39', color: 'Зелёный', qty: 1 },
 ];
 
-const cartStore = createStore<Line[]>(initial);
-const wishStore = createStore<string[]>([]);
+const isLine = (v: unknown): v is Line => {
+  const l = v as Line;
+  return (
+    !!l &&
+    typeof l.key === 'string' &&
+    typeof l.productId === 'string' &&
+    typeof l.size === 'string' &&
+    typeof l.color === 'string' &&
+    typeof l.qty === 'number' &&
+    l.qty > 0
+  );
+};
+
+// Корзина и избранное сохраняются на устройстве. Товары, которых больше нет в каталоге, отбрасываются.
+export const cartStore = createStore<Line[]>(initial, {
+  key: 'cart',
+  revive: (raw) =>
+    Array.isArray(raw) ? raw.filter(isLine).filter((l) => productById(l.productId)) : undefined,
+});
+export const wishStore = createStore<string[]>([], {
+  key: 'wish',
+  revive: (raw) => (isStringArray(raw) ? raw : undefined),
+});
 
 export const useCart = () => cartStore.useValue();
 export const useWish = () => wishStore.useValue();

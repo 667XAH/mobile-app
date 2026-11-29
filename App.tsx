@@ -1,5 +1,5 @@
 import { ComponentType, useEffect, useState } from 'react';
-import { BackHandler, StatusBar, View } from 'react-native';
+import { ActivityIndicator, BackHandler, StatusBar, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Welcome from './src/screens/Welcome';
 import Interests from './src/screens/Interests';
@@ -31,6 +31,10 @@ import Rates from './src/screens/Rates';
 import Crypto from './src/screens/Crypto';
 import Articles from './src/screens/Articles';
 import ArticleView from './src/screens/ArticleView';
+import Orders from './src/screens/Orders';
+import { initAuth, sessionStore } from './src/services/auth';
+import { whenHydrated } from './src/store/createStore';
+import { colors } from './src/theme';
 import type { Params, Route, ScreenProps } from './src/types';
 
 const screens: Record<Route, ComponentType<ScreenProps>> = {
@@ -64,12 +68,37 @@ const screens: Record<Route, ComponentType<ScreenProps>> = {
   crypto: Crypto,
   articles: Articles,
   article: ArticleView,
+  orders: Orders,
 };
 
 type Entry = { route: Route; params?: Params };
 
 export default function App() {
   const [stack, setStack] = useState<Entry[]>([{ route: 'welcome' }]);
+  const [ready, setReady] = useState(false);
+
+  // Сначала читаем сохранённые данные и сессию: вошедший пользователь сразу попадает в чаты
+  useEffect(() => {
+    let alive = true;
+    let settled = false;
+    const done = () => {
+      // Срабатывает один раз: иначе поздний ответ сбросил бы экран, на который пользователь уже перешёл
+      if (!alive || settled) return;
+      settled = true;
+      setStack([{ route: sessionStore.get() ? 'chats' : 'welcome' }]);
+      setReady(true);
+    };
+    // Даже если хранилище или сеть зависли, через 3 секунды показываем приложение
+    const fallback = setTimeout(done, 3000);
+    Promise.all([whenHydrated(), initAuth().catch(() => {})]).finally(() => {
+      clearTimeout(fallback);
+      done();
+    });
+    return () => {
+      alive = false;
+      clearTimeout(fallback);
+    };
+  }, []);
 
   const go = (route: Route, params?: Params) => setStack((s) => [...s, { route, params }]);
   const back = () =>
@@ -89,12 +118,20 @@ export default function App() {
     return () => sub.remove();
   }, [stack]);
 
+  if (!ready) {
+    return (
+      <View style={{ flex: 1, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
+        <ActivityIndicator color={colors.primary} />
+      </View>
+    );
+  }
+
   const { route, params } = stack[stack.length - 1];
   const Current = screens[route];
 
   return (
     <SafeAreaProvider>
-      <StatusBar barStyle="dark-content" translucent backgroundColor="transparent" />
+      <StatusBar barStyle="dark-content" />
       <View style={{ flex: 1, backgroundColor: '#fff' }}>
         <Current go={go} back={back} reset={reset} params={params} />
       </View>

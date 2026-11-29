@@ -1,25 +1,51 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Avatar from '../components/Avatar';
 import TabBar from '../components/TabBar';
-import { chats } from '../data/chats';
+import { refreshChats, useChats, useTyping } from '../services/chat';
+import { shortWhen } from '../utils/time';
 import { colors } from '../theme';
 import type { ScreenProps } from '../types';
 
 export default function Chats({ go, reset }: ScreenProps) {
   const { top } = useSafeAreaInsets();
   const [query, setQuery] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const chats = useChats();
 
-  const shown = chats.filter((c) => c.name.toLowerCase().includes(query.trim().toLowerCase()));
+  const load = () =>
+    refreshChats()
+      .then(() => setError(''))
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'Не удалось загрузить чаты.'));
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
+  };
+
+  const q = query.trim().toLowerCase();
+  const shown = chats.filter((c) => c.name.toLowerCase().includes(q) || c.last.toLowerCase().includes(q));
 
   return (
     <View style={s.root}>
       <View style={[s.head, { paddingTop: top + 12 }]}>
-        <Text style={s.edit}>Изм.</Text>
+        <View style={s.edit} />
         <Text style={s.title}>Чаты</Text>
-        <Pressable style={s.compose} onPress={() => go('friends')} hitSlop={10}>
+        <Pressable
+          style={s.compose}
+          onPress={() => go('friends')}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Новый чат"
+        >
           <Ionicons name="create-outline" size={20} color={colors.primary} />
         </Pressable>
       </View>
@@ -35,27 +61,57 @@ export default function Chats({ go, reset }: ScreenProps) {
         />
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.list}>
+      {error ? <Text style={s.error}>{error}</Text> : null}
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={s.list}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
+      >
+        {shown.length === 0 ? (
+          <Text style={s.none}>
+            {q ? 'Ничего не нашлось' : 'Пока нет переписок. Нажмите на карандаш, чтобы написать другу.'}
+          </Text>
+        ) : null}
         {shown.map((c) => (
-          <Pressable key={c.id} style={s.row} onPress={() => go('chat', { chatId: c.id })}>
-            <Avatar size={44} />
-            <View style={s.body}>
-              <Text style={s.name}>{c.name}</Text>
-              <Text style={s.text} numberOfLines={2}>
-                {c.text}
-              </Text>
-            </View>
-            {c.unread ? (
-              <View style={s.badge}>
-                <Text style={s.badgeText}>{c.unread}</Text>
-              </View>
-            ) : null}
-          </Pressable>
+          <Row key={c.id} id={c.id} name={c.name} last={c.last} at={c.at} unread={c.unread} onPress={() => go('chat', { chatId: c.id })} />
         ))}
       </ScrollView>
 
       <TabBar active="chats" reset={reset} />
     </View>
+  );
+}
+
+type RowProps = { id: string; name: string; last: string; at: number; unread: number; onPress: () => void };
+
+function Row({ id, name, last, at, unread, onPress }: RowProps) {
+  const typing = useTyping(id);
+  return (
+    <Pressable
+      style={s.row}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${name}. ${typing ? 'печатает' : last}${unread ? `. Непрочитанных: ${unread}` : ''}`}
+    >
+      <Avatar size={44} name={name} />
+      <View style={s.body}>
+        <View style={s.top}>
+          <Text style={s.name} numberOfLines={1}>
+            {name}
+          </Text>
+          <Text style={s.when}>{shortWhen(at)}</Text>
+        </View>
+        <Text style={[s.text, typing && { color: colors.primary }]} numberOfLines={2}>
+          {typing ? 'печатает…' : last}
+        </Text>
+      </View>
+      {unread ? (
+        <View style={s.badge}>
+          <Text style={s.badgeText}>{unread}</Text>
+        </View>
+      ) : null}
+    </Pressable>
   );
 }
 
@@ -85,7 +141,11 @@ const s = StyleSheet.create({
   list: { paddingHorizontal: 20, paddingBottom: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   body: { flex: 1 },
-  name: { fontSize: 14, fontWeight: '700', color: colors.text },
+  top: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  name: { flex: 1, fontSize: 14, fontWeight: '700', color: colors.text },
+  when: { fontSize: 11, color: colors.muted },
+  none: { fontSize: 13, color: colors.muted, textAlign: 'center', marginTop: 40, paddingHorizontal: 20 },
+  error: { fontSize: 11, color: colors.danger, textAlign: 'center', paddingHorizontal: 20, marginBottom: 4 },
   text: { fontSize: 12, lineHeight: 16, color: colors.muted, marginTop: 2 },
   badge: {
     minWidth: 22,

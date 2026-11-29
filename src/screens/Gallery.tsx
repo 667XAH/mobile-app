@@ -26,6 +26,7 @@ const items: { route: Route; title: string }[] = [
   { route: 'product', title: 'Карточка товара' },
   { route: 'bag', title: 'Корзина' },
   { route: 'checkout', title: 'Оформление и оплата' },
+  { route: 'orders', title: 'Мои заказы' },
   { route: 'events', title: 'События' },
   { route: 'map', title: 'Карта' },
   { route: 'friends', title: 'Друзья' },

@@ -30,34 +30,34 @@ export async function getJson<T>(url: string, timeoutMs = 15000): Promise<T> {
   }
 }
 
-type State<T> = { data: T | null; loading: boolean; error: string | null };
+// key — для каких параметров получен ответ. Пока он не совпадает с текущими, идёт загрузка.
+type State<T> = { key: string | null; data: T | null; error: string | null };
 
 // Загружает данные при открытии экрана и при смене deps. reload() повторяет запрос.
+// Прошлые данные остаются на экране, пока грузятся новые.
 export function useApi<T>(load: () => Promise<T>, deps: unknown[] = []) {
-  const [state, setState] = useState<State<T>>({ data: null, loading: true, error: null });
   const [tick, setTick] = useState(0);
+  const key = JSON.stringify([...deps, tick]);
+  const [state, setState] = useState<State<T>>({ key: null, data: null, error: null });
 
   useEffect(() => {
     let alive = true;
-    setState((s) => ({ ...s, loading: true, error: null }));
     load()
-      .then((data) => alive && setState({ data, loading: false, error: null }))
-      .catch((e: unknown) =>
-        alive &&
-        setState((s) => ({
-          data: s.data,
-          loading: false,
-          error: e instanceof Error ? e.message : 'Что-то пошло не так.',
-        })),
+      .then((data) => alive && setState({ key, data, error: null }))
+      .catch(
+        (e: unknown) =>
+          alive &&
+          setState((s) => ({ key, data: s.data, error: e instanceof Error ? e.message : 'Что-то пошло не так.' })),
       );
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [...deps, tick]);
+  }, [key]);
 
   const reload = useCallback(() => setTick((t) => t + 1), []);
-  return { ...state, reload };
+  const loading = state.key !== key;
+  return { data: state.data, loading, error: loading ? null : state.error, reload };
 }
 
 // Число с пробелами между разрядами и запятой вместо точки: 1 234,50

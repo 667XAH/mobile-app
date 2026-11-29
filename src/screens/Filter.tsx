@@ -3,22 +3,27 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Button from '../components/Button';
-import { FilterKey, Filters, filterSections, filterStore } from '../data/filters';
+import { applyFilters, emptyFilters, FilterKey, Filters, filterSections, searchStore, setFilters as saveFilters } from '../data/filters';
+import { catalog } from '../data/shop';
+import { plural } from '../api/http';
 import { colors } from '../theme';
 import type { ScreenProps } from '../types';
 
 export default function Filter({ back }: ScreenProps) {
   const { top, bottom } = useSafeAreaInsets();
-  const [filters, setFilters] = useState<Filters>(filterStore.value);
+  const [filters, setFilters] = useState<Filters>(() => searchStore.get().filters);
   const [open, setOpen] = useState<FilterKey | null>('color');
 
   const toggle = (key: FilterKey, v: string) =>
     setFilters((f) => ({ ...f, [key]: f[key].includes(v) ? f[key].filter((x) => x !== v) : [...f[key], v] }));
 
-  const clear = () => setFilters({ category: [], price: [], color: [], size: [], review: [] });
+  const clear = () => setFilters(emptyFilters());
+
+  // Сколько товаров останется — показываем прямо на кнопке, чтобы не применять фильтр вслепую
+  const found = applyFilters(catalog, filters, searchStore.get().query).length;
 
   const apply = () => {
-    filterStore.value = filters;
+    saveFilters(filters);
     back();
   };
 
@@ -55,7 +60,13 @@ export default function Filter({ back }: ScreenProps) {
                   {sec.options.map((o) => {
                     const on = filters[sec.key].includes(o);
                     return (
-                      <Pressable key={o} onPress={() => toggle(sec.key, o)} style={[s.chip, on && s.chipOn]}>
+                      <Pressable
+                        key={o}
+                        onPress={() => toggle(sec.key, o)}
+                        style={[s.chip, on && s.chipOn]}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: on }}
+                      >
                         <Text style={[s.chipText, on && { color: '#fff' }]}>{o}</Text>
                       </Pressable>
                     );
@@ -68,7 +79,11 @@ export default function Filter({ back }: ScreenProps) {
       </ScrollView>
 
       <View style={[s.footer, { paddingBottom: bottom + 16 }]}>
-        <Button title="Применить фильтры" onPress={apply} />
+        <Button
+          title={found > 0 ? `Показать ${found} ${plural(found, 'товар', 'товара', 'товаров')}` : 'Ничего не найдено'}
+          disabled={found === 0}
+          onPress={apply}
+        />
       </View>
     </View>
   );

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
+  Alert,
   Image,
   Linking,
   Modal,
@@ -19,6 +20,7 @@ import TabBar from '../components/TabBar';
 import { Failed, Loading, Nothing } from '../components/LoadState';
 import { fetchFriends, Friend } from '../api/friends';
 import { useApi } from '../api/http';
+import { startChat } from '../services/chat';
 import { colors } from '../theme';
 import type { ScreenProps } from '../types';
 
@@ -113,10 +115,15 @@ export default function Friends({ go, reset }: ScreenProps) {
 
                 <Button
                   title="Написать"
-                  onPress={() => {
+                  onPress={async () => {
                     const name = open.name;
                     setOpen(null);
-                    go('chat', { chatName: name });
+                    try {
+                      const chatId = await startChat(name);
+                      go('chat', { chatId });
+                    } catch (e) {
+                      Alert.alert('Не удалось открыть чат', e instanceof Error ? e.message : '');
+                    }
                   }}
                   style={{ alignSelf: 'stretch', marginTop: 18 }}
                 />

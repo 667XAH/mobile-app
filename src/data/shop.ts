@@ -5,6 +5,9 @@ export type Product = {
   kind: 'tshirt' | 'pants' | 'dress' | 'jacket' | 'shoes' | 'boots';
   desc: string;
   sizes: string[];
+  // Цвета в тех же словах, что и в фильтре, и средняя оценка покупателей
+  colors: string[];
+  rating: number;
 };
 
 export const clothSizes = ['XS', 'S', 'M', 'L', 'XL'];
@@ -20,6 +23,8 @@ export const palette: { name: string; hex: string }[] = [
 export const catalog: Product[] = [
   {
     id: 'tshirt',
+    colors: ['ЧЁРНЫЙ', 'БЕЛЫЙ', 'СЕРЫЙ'],
+    rating: 4.6,
     name: 'Потрясающая футболка',
     price: 12,
     kind: 'tshirt',
@@ -28,6 +33,8 @@ export const catalog: Product[] = [
   },
   {
     id: 'pants',
+    colors: ['СИНИЙ', 'ЧЁРНЫЙ'],
+    rating: 4.2,
     name: 'Сказочные брюки',
     price: 15,
     kind: 'pants',
@@ -36,6 +43,8 @@ export const catalog: Product[] = [
   },
   {
     id: 'dress',
+    colors: ['КРАСНЫЙ', 'РОЗОВЫЙ'],
+    rating: 4.8,
     name: 'Эффектное платье',
     price: 20,
     kind: 'dress',
@@ -44,6 +53,8 @@ export const catalog: Product[] = [
   },
   {
     id: 'jacket',
+    colors: ['СИНИЙ', 'ЗЕЛЁНЫЙ'],
+    rating: 3.9,
     name: 'Удивительная куртка',
     price: 18,
     kind: 'jacket',
@@ -52,6 +63,8 @@ export const catalog: Product[] = [
   },
   {
     id: 'boots',
+    colors: ['ЗЕЛЁНЫЙ', 'ЧЁРНЫЙ'],
+    rating: 4.5,
     name: 'Замечательные ботинки',
     price: 18,
     kind: 'boots',
@@ -60,6 +73,8 @@ export const catalog: Product[] = [
   },
   {
     id: 's1',
+    colors: ['ЗЕЛЁНЫЙ', 'БЕЛЫЙ'],
+    rating: 4.3,
     name: 'Потрясающие кроссовки',
     price: 12,
     kind: 'shoes',
@@ -68,6 +83,8 @@ export const catalog: Product[] = [
   },
   {
     id: 's2',
+    colors: ['ЧЁРНЫЙ', 'КРАСНЫЙ'],
+    rating: 4.7,
     name: 'Невероятные кроссовки',
     price: 15,
     kind: 'shoes',
@@ -76,6 +93,8 @@ export const catalog: Product[] = [
   },
   {
     id: 's3',
+    colors: ['БЕЛЫЙ', 'СЕРЫЙ'],
+    rating: 3.6,
     name: 'Фантастические кроссовки',
     price: 15,
     kind: 'shoes',
@@ -84,6 +103,8 @@ export const catalog: Product[] = [
   },
   {
     id: 's4',
+    colors: ['ЗЕЛЁНЫЙ', 'ЖЁЛТЫЙ'],
+    rating: 4.1,
     name: 'Великолепные кроссовки',
     price: 12,
     kind: 'shoes',
@@ -92,6 +113,8 @@ export const catalog: Product[] = [
   },
   {
     id: 's5',
+    colors: ['ОРАНЖЕВЫЙ', 'РОЗОВЫЙ', 'ФИОЛЕТОВЫЙ'],
+    rating: 3.4,
     name: 'Сногсшибательные кроссовки',
     price: 12,
     kind: 'shoes',
@@ -100,6 +123,8 @@ export const catalog: Product[] = [
   },
   {
     id: 's6',
+    colors: ['СИНИЙ', 'ЗЕЛЁНЫЙ', 'СЕРЫЙ'],
+    rating: 4.4,
     name: 'Чудесные кроссовки',
     price: 15,
     kind: 'shoes',

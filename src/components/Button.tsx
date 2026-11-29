@@ -1,4 +1,4 @@
-import { Pressable, StyleProp, StyleSheet, Text, ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, StyleProp, StyleSheet, Text, ViewStyle } from 'react-native';
 import { colors } from '../theme';
 
 type Props = {
@@ -6,15 +6,20 @@ type Props = {
   onPress?: () => void;
   variant?: 'solid' | 'outline';
   disabled?: boolean;
+  // Пока идёт запрос, вместо текста крутится индикатор и кнопка не нажимается
+  loading?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
-export default function Button({ title, onPress, variant = 'solid', disabled, style }: Props) {
+export default function Button({ title, onPress, variant = 'solid', disabled, loading, style }: Props) {
   const outline = variant === 'outline';
   return (
     <Pressable
       onPress={onPress}
-      disabled={disabled}
+      disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: !!disabled, busy: !!loading }}
       style={({ pressed }) => [
         s.base,
         outline ? s.outline : s.solid,
@@ -22,7 +27,11 @@ export default function Button({ title, onPress, variant = 'solid', disabled, st
         style,
       ]}
     >
-      <Text style={[s.label, outline && { color: colors.primary }]}>{title}</Text>
+      {loading ? (
+        <ActivityIndicator color={outline ? colors.primary : '#fff'} />
+      ) : (
+        <Text style={[s.label, outline && { color: colors.primary }]}>{title}</Text>
+      )}
     </Pressable>
   );
 }

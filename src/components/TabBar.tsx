@@ -31,11 +31,18 @@ export default function TabBar({ active, reset }: Props) {
   };
 
   return (
-    <View style={[s.bar, { paddingBottom: bottom + 6 }]}>
+    <View style={[s.bar, { paddingBottom: bottom + 6 }]} accessibilityRole="tablist">
       {tabs.map((t) => {
         const on = t.key === active;
         return (
-          <Pressable key={t.key} style={s.tab} onPress={() => open(t.key)}>
+          <Pressable
+            key={t.key}
+            style={s.tab}
+            onPress={() => open(t.key)}
+            accessibilityRole="tab"
+            accessibilityLabel={t.label}
+            accessibilityState={{ selected: on }}
+          >
             <Ionicons name={t.icon} size={20} color={on ? colors.primary : '#C3C8D3'} />
             <Text style={[s.label, on && s.labelOn]}>{t.label}</Text>
           </Pressable>

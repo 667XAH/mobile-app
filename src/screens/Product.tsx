@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import type { ScrollViewInstance } from 'react-native';
 import {
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -28,7 +29,7 @@ export default function Product({ go, back, params }: ScreenProps) {
   const [color, setColor] = useState(palette[0].name);
   const [added, setAdded] = useState(false);
   const [page, setPage] = useState(0);
-  const pager = useRef<ScrollView>(null);
+  const pager = useRef<ScrollViewInstance>(null);
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
     setPage(Math.round(e.nativeEvent.contentOffset.x / width));

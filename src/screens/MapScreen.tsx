@@ -66,7 +66,7 @@ export default function MapScreen({ back }: ScreenProps) {
         initialRegion={start}
         onPress={() => pick(null)}
         toolbarEnabled={false}
-        showsPointsOfInterest={false}
+        showsPointsOfInterests={false}
       >
         {places.map((p) => (
           <Marker

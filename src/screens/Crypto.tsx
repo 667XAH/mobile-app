@@ -61,7 +61,7 @@ export default function Crypto({ back }: ScreenProps) {
           refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={colors.primary} />}
           ListEmptyComponent={<Nothing title="Ничего не нашлось" text="Проверьте название монеты." />}
           ListFooterComponent={
-            error ? <Text style={s.stale}>Не удалось обновить, показаны прошлые данные.</Text> : null
+            error ? <Text style={s.stale}>Не удалось обновить, показаны прошлые данные.</Text> : undefined
           }
           contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: bottom + 20, flexGrow: 1 }}
           renderItem={({ item, index }) => <Row coin={item} sign={sign} place={index + 1} />}

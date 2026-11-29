@@ -1,26 +1,26 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Avatar from '../components/Avatar';
 import Button from '../components/Button';
 import TabBar from '../components/TabBar';
+import { deleteAccount, signOut, updateName, useUser } from '../services/auth';
+import { clearChatCache } from '../services/chat';
+import { ordersStore } from '../services/orders';
+import { backend, backendLabel } from '../services/config';
+import { clearPersisted } from '../store/createStore';
+import { clearCart } from '../store/cart';
+import { checkName } from '../utils/validate';
 import { colors } from '../theme';
 import type { IconName, Route, ScreenProps } from '../types';
 
-const rows = [
-  'Сохранённые сообщения',
-  'Недавние звонки',
-  'Устройства',
-  'Уведомления',
-  'Оформление',
-  'Язык',
-  'Конфиденциальность и безопасность',
-  'Хранилище',
-];
+// Пункты из макета, которые пока ведут на экран «скоро будет»
+const soon = ['Уведомления', 'Оформление', 'Язык', 'Конфиденциальность и безопасность'];
 
 const services: { title: string; icon: IconName; route: Route }[] = [
   { title: 'Магазин', icon: 'bag-outline', route: 'shop' },
+  { title: 'Мои заказы', icon: 'receipt-outline', route: 'orders' },
   { title: 'События', icon: 'calendar-outline', route: 'events' },
   { title: 'Карта', icon: 'map-outline', route: 'map' },
   { title: 'Погода', icon: 'partly-sunny-outline', route: 'weather' },
@@ -32,7 +32,78 @@ const services: { title: string; icon: IconName; route: Route }[] = [
 
 export default function Settings({ go, reset }: ScreenProps) {
   const { top } = useSafeAreaInsets();
+  const user = useUser();
   const [confirm, setConfirm] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState('');
+  const [nameError, setNameError] = useState('');
+
+  // Чужие данные не должны остаться на телефоне после выхода
+  const forgetLocal = () => {
+    clearChatCache();
+    ordersStore.set([]);
+  };
+
+  const logout = async () => {
+    setConfirm(false);
+    await signOut().catch(() => {});
+    forgetLocal();
+    reset('login');
+  };
+
+  const saveName = async () => {
+    const problem = checkName(name);
+    if (problem) {
+      setNameError(problem);
+      return;
+    }
+    try {
+      await updateName(name);
+      setEditing(false);
+    } catch (e) {
+      setNameError(e instanceof Error ? e.message : 'Не удалось сохранить.');
+    }
+  };
+
+  const askDelete = () =>
+    Alert.alert('Удалить аккаунт?', 'Профиль, переписка и история заказов будут удалены без возможности восстановления.', [
+      { text: 'Отмена', style: 'cancel' },
+      {
+        text: 'Удалить навсегда',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteAccount();
+            forgetLocal();
+            reset('welcome');
+          } catch (e) {
+            Alert.alert('Не получилось', e instanceof Error ? e.message : '');
+          }
+        },
+      },
+    ]);
+
+  const askClear = () =>
+    Alert.alert('Очистить данные на устройстве?', 'Корзина, избранное, история поиска и кэш переписки будут удалены.', [
+      { text: 'Отмена', style: 'cancel' },
+      {
+        text: 'Очистить',
+        style: 'destructive',
+        onPress: async () => {
+          await clearPersisted();
+          forgetLocal();
+          clearCart();
+          Alert.alert('Готово', 'Данные на устройстве очищены.');
+        },
+      },
+    ]);
+
+  const editName = () => {
+    if (!user) return;
+    setName(user.name);
+    setNameError('');
+    setEditing(true);
+  };
 
   return (
     <View style={s.root}>
@@ -40,42 +111,72 @@ export default function Settings({ go, reset }: ScreenProps) {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: top + 14, paddingBottom: 16 }}
       >
-        <Text style={s.head}>Настройки</Text>
+        <Text style={s.head} accessibilityRole="header">
+          Настройки
+        </Text>
 
         <View style={s.profile}>
-          <View>
-            <Avatar size={82} />
-            <View style={s.edit}>
-              <Ionicons name="pencil" size={10} color="#fff" />
-            </View>
-          </View>
-          <Text style={s.name}>Лукас Скотт</Text>
-          <Text style={s.handle}>@lucasscott3</Text>
+          <Pressable onPress={editName} accessibilityRole="button" accessibilityLabel="Изменить имя">
+            <Avatar size={82} name={user?.name} />
+            {user ? (
+              <View style={s.edit}>
+                <Ionicons name="pencil" size={10} color="#fff" />
+              </View>
+            ) : null}
+          </Pressable>
+          <Text style={s.name}>{user?.name ?? 'Гость'}</Text>
+          <Text style={s.handle}>{user?.email ?? 'Вы не вошли в аккаунт'}</Text>
+          <Text style={s.mode}>Сервер: {backendLabel}</Text>
         </View>
 
         <View style={s.list}>
           <Text style={s.caption}>СЕРВИСЫ</Text>
           {services.map((r) => (
-            <Pressable key={r.route} style={s.row} onPress={() => go(r.route)}>
+            <Pressable key={r.route} style={s.row} onPress={() => go(r.route)} accessibilityRole="button">
               <Ionicons name={r.icon} size={18} color={colors.primary} style={{ marginRight: 12 }} />
               <Text style={s.rowText}>{r.title}</Text>
               <Ionicons name="chevron-forward" size={16} color="#B5BBC7" />
             </Pressable>
           ))}
+
           <Text style={[s.caption, { marginTop: 22 }]}>АККАУНТ</Text>
-          {rows.map((r) => (
-            <View key={r} style={s.row}>
+          {soon.map((r) => (
+            <Pressable key={r} style={s.row} onPress={() => go('empty')} accessibilityRole="button">
               <Text style={s.rowText}>{r}</Text>
               <Ionicons name="chevron-forward" size={16} color="#B5BBC7" />
-            </View>
+            </Pressable>
           ))}
-          <Pressable style={s.row} onPress={() => go('feedback')}>
+          {user ? (
+            <Pressable style={s.row} onPress={() => go('password')} accessibilityRole="button">
+              <Text style={s.rowText}>Сменить пароль</Text>
+              <Ionicons name="chevron-forward" size={16} color="#B5BBC7" />
+            </Pressable>
+          ) : null}
+          <Pressable style={s.row} onPress={() => go('feedback')} accessibilityRole="button">
             <Text style={s.rowText}>Оставить отзыв</Text>
             <Ionicons name="chevron-forward" size={16} color="#B5BBC7" />
           </Pressable>
-          <Pressable style={s.row} onPress={() => setConfirm(true)}>
-            <Text style={[s.rowText, { color: colors.danger }]}>Выйти</Text>
+          <Pressable style={s.row} onPress={askClear} accessibilityRole="button">
+            <Text style={s.rowText}>Очистить данные на устройстве</Text>
           </Pressable>
+
+          {user ? (
+            <>
+              <Pressable style={s.row} onPress={() => setConfirm(true)} accessibilityRole="button">
+                <Text style={[s.rowText, { color: colors.danger }]}>Выйти</Text>
+              </Pressable>
+              {/* Демо-аккаунт встроен в приложение, удалять его незачем */}
+              {!(backend === 'local' && user.id === 'demo') ? (
+                <Pressable style={s.row} onPress={askDelete} accessibilityRole="button">
+                  <Text style={[s.rowText, { color: colors.danger }]}>Удалить аккаунт</Text>
+                </Pressable>
+              ) : null}
+            </>
+          ) : (
+            <Pressable style={s.row} onPress={() => reset('login')} accessibilityRole="button">
+              <Text style={[s.rowText, { color: colors.primary }]}>Войти</Text>
+            </Pressable>
+          )}
         </View>
       </ScrollView>
 
@@ -90,14 +191,31 @@ export default function Settings({ go, reset }: ScreenProps) {
             </Text>
             <View style={s.actions}>
               <Button title="Отмена" variant="outline" onPress={() => setConfirm(false)} style={s.action} />
-              <Button
-                title="Выйти"
-                onPress={() => {
-                  setConfirm(false);
-                  reset('login');
-                }}
-                style={s.action}
-              />
+              <Button title="Выйти" onPress={logout} style={s.action} />
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal visible={editing} transparent animationType="fade" onRequestClose={() => setEditing(false)}>
+        <View style={s.overlay}>
+          <View style={s.dialog}>
+            <Text style={s.dialogTitle}>Как вас зовут?</Text>
+            <TextInput
+              value={name}
+              onChangeText={(v) => {
+                setName(v);
+                setNameError('');
+              }}
+              autoFocus
+              maxLength={60}
+              accessibilityLabel="Имя"
+              style={[s.nameInput, !!nameError && { borderColor: colors.danger }]}
+            />
+            {nameError ? <Text style={s.nameError}>{nameError}</Text> : null}
+            <View style={[s.actions, { marginTop: 16 }]}>
+              <Button title="Отмена" variant="outline" onPress={() => setEditing(false)} style={s.action} />
+              <Button title="Сохранить" onPress={saveName} style={s.action} />
             </View>
           </View>
         </View>
@@ -125,6 +243,7 @@ const s = StyleSheet.create({
   },
   name: { fontSize: 16, fontWeight: '700', color: colors.text, marginTop: 12 },
   handle: { fontSize: 12, color: colors.muted, marginTop: 2 },
+  mode: { fontSize: 10, color: colors.muted, marginTop: 6 },
   list: { paddingHorizontal: 20 },
   caption: { fontSize: 10, color: colors.muted, letterSpacing: 0.6, marginBottom: 2 },
   row: {
@@ -155,4 +274,15 @@ const s = StyleSheet.create({
   },
   actions: { flexDirection: 'row', gap: 10 },
   action: { flex: 1, height: 42 },
+  nameInput: {
+    height: 44,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    marginTop: 14,
+    fontSize: 14,
+    color: colors.text,
+  },
+  nameError: { fontSize: 11, color: colors.danger, marginTop: 4 },
 });

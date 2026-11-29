@@ -3,25 +3,25 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import TabBar from '../components/TabBar';
-import { filterStore, recent } from '../data/filters';
+import { clearRecent, removeRecent, runQuery, useSearch } from '../data/filters';
 import { colors } from '../theme';
 import type { ScreenProps } from '../types';
 
 export default function Search({ go, back, reset }: ScreenProps) {
   const { top } = useSafeAreaInsets();
   const [query, setQuery] = useState('');
-  const [items, setItems] = useState(recent);
+  const { recent } = useSearch();
 
   const submit = (q: string) => {
     if (!q.trim()) return;
-    filterStore.query = q.trim();
+    runQuery(q);
     go('results');
   };
 
   return (
     <View style={[s.root, { paddingTop: top + 12 }]}>
       <View style={s.row}>
-        <Pressable onPress={back} hitSlop={12}>
+        <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel="Назад">
           <Ionicons name="chevron-back" size={24} color={colors.primary} />
         </Pressable>
         <View style={s.field}>
@@ -40,11 +40,24 @@ export default function Search({ go, back, reset }: ScreenProps) {
       </View>
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.list}>
-        <Text style={s.caption}>НЕДАВНИЕ ЗАПРОСЫ</Text>
-        {items.map((r) => (
+        <View style={s.captionRow}>
+          <Text style={s.caption}>НЕДАВНИЕ ЗАПРОСЫ</Text>
+          {recent.length > 0 && (
+            <Pressable onPress={clearRecent} hitSlop={10} accessibilityRole="button">
+              <Text style={s.clear}>Очистить</Text>
+            </Pressable>
+          )}
+        </View>
+        {recent.length === 0 && <Text style={s.none}>Здесь появятся ваши запросы</Text>}
+        {recent.map((r) => (
           <Pressable key={r} style={s.item} onPress={() => submit(r)}>
             <Text style={s.itemText}>{r}</Text>
-            <Pressable hitSlop={10} onPress={() => setItems((p) => p.filter((x) => x !== r))}>
+            <Pressable
+              hitSlop={10}
+              onPress={() => removeRecent(r)}
+              accessibilityRole="button"
+              accessibilityLabel={`Удалить запрос ${r}`}
+            >
               <Ionicons name="close-circle" size={16} color="#9AA1AF" />
             </Pressable>
           </Pressable>
@@ -70,7 +83,10 @@ const s = StyleSheet.create({
   },
   input: { flex: 1, fontSize: 14, color: colors.text, padding: 0 },
   list: { paddingHorizontal: 20, paddingTop: 24, flexGrow: 1 },
-  caption: { fontSize: 10, color: colors.muted, letterSpacing: 0.6, marginBottom: 6 },
+  captionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
+  caption: { fontSize: 10, color: colors.muted, letterSpacing: 0.6 },
+  clear: { fontSize: 11, fontWeight: '600', color: colors.primary },
+  none: { fontSize: 13, color: colors.muted, marginTop: 10 },
   item: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   itemText: { fontSize: 14, color: colors.text },
 });

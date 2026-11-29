@@ -7,11 +7,12 @@ import Header from '../components/Header';
 import { Failed, Loading, Nothing } from '../components/LoadState';
 import { fetchHolidays, Holiday, sameMonth } from '../api/holidays';
 import { monthsGen, monthsShort, parseDay, useApi, weekdays } from '../api/http';
-import { createStore } from '../store/createStore';
+import { createStore, isStringArray } from '../store/createStore';
 import { colors } from '../theme';
 import type { ScreenProps } from '../types';
 
-const pinned = createStore<string[]>([]);
+// Закреплённые праздники сохраняются на устройстве
+const pinned = createStore<string[]>([], { key: 'events:pinned', revive: (r) => (isStringArray(r) ? r : undefined) });
 
 const filters = ['ВСЕ СОБЫТИЯ', 'ЭТОТ МЕСЯЦ', 'ИЗБРАННОЕ'] as const;
 

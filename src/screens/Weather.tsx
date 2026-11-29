@@ -6,38 +6,50 @@ import Header from '../components/Header';
 import { Failed, Loading } from '../components/LoadState';
 import { useApi } from '../api/http';
 import { City, cities, deg, describe, fetchForecast, searchCity } from '../api/weather';
+import { createStore } from '../store/createStore';
 import { colors } from '../theme';
 import type { IconName, ScreenProps } from '../types';
 
+const isCity = (v: unknown): v is City => {
+  const c = v as City;
+  return !!c && typeof c.name === 'string' && typeof c.lat === 'number' && typeof c.lon === 'number';
+};
+
+// Последний выбранный город запоминается между запусками
+const cityStore = createStore<City>(cities[0], { key: 'weather:city', revive: (r) => (isCity(r) ? r : undefined) });
+
 export default function Weather({ back }: ScreenProps) {
   const { bottom } = useSafeAreaInsets();
-  const [city, setCity] = useState<City>(cities[0]);
+  const city = cityStore.useValue();
+  const setCity = cityStore.set;
   const [query, setQuery] = useState('');
-  const [found, setFound] = useState<City[] | null>(null);
-  const [searching, setSearching] = useState(false);
+  const [result, setResult] = useState<{ q: string; list: City[] } | null>(null);
   const { data, loading, error, reload } = useApi(() => fetchForecast(city), [city.lat, city.lon]);
 
   // Ищем город через полсекунды после последнего символа
+  const q = query.trim();
   useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      setFound(null);
-      return;
-    }
-    setSearching(true);
+    if (q.length < 2) return;
+    let alive = true;
     const timer = setTimeout(() => {
       searchCity(q)
-        .then(setFound)
-        .catch(() => setFound([]))
-        .finally(() => setSearching(false));
+        .then((list) => alive && setResult({ q, list }))
+        .catch(() => alive && setResult({ q, list: [] }));
     }, 500);
-    return () => clearTimeout(timer);
-  }, [query]);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [q]);
+
+  // Результаты показываем только для текущего запроса; пока ответа нет — идёт поиск
+  const active = q.length >= 2;
+  const found = active && result?.q === q ? result.list : null;
+  const searching = active && result?.q !== q;
 
   const choose = (c: City) => {
     setCity(c);
     setQuery('');
-    setFound(null);
   };
 
   const fresh = data && data.key === `${city.lat},${city.lon}` ? data : null;

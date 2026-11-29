@@ -16,12 +16,12 @@ export default function Header({ title, onBack, right }: Props) {
     <View style={[s.bar, { paddingTop: top + 12 }]}>
       <View style={s.side}>
         {onBack ? (
-          <Pressable onPress={onBack} hitSlop={12}>
+          <Pressable onPress={onBack} hitSlop={12} accessibilityRole="button" accessibilityLabel="Назад">
             <Ionicons name="chevron-back" size={24} color={colors.primary} />
           </Pressable>
         ) : null}
       </View>
-      <Text style={s.title} numberOfLines={1}>
+      <Text accessibilityRole="header" style={s.title} numberOfLines={1}>
         {title}
       </Text>
       <View style={[s.side, { alignItems: 'flex-end' }]}>{right}</View>

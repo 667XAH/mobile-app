@@ -2,29 +2,33 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { activeCount, filterStore } from '../data/filters';
+import Button from '../components/Button';
+import { activeCount, applyFilters, emptyFilters, setFilters, useSearch } from '../data/filters';
 import { catalog, money } from '../data/shop';
+import { plural } from '../api/http';
 import { colors } from '../theme';
 import type { ScreenProps } from '../types';
 
-const shoes = catalog.filter((p) => p.kind === 'shoes');
-const sorts = ['По умолчанию', 'Сначала дешёвые', 'Сначала дорогие'];
+const sorts = ['По умолчанию', 'Сначала дешёвые', 'Сначала дорогие', 'По рейтингу'];
 
 export default function Results({ go, back }: ScreenProps) {
   const { top, bottom } = useSafeAreaInsets();
-  const count = activeCount(filterStore.value);
+  const { filters, query } = useSearch();
+  const count = activeCount(filters);
   const [sort, setSort] = useState(0);
-  const items = [...shoes].sort((a, b) => (sort === 1 ? a.price - b.price : sort === 2 ? b.price - a.price : 0));
+  const items = applyFilters(catalog, filters, query).sort((a, b) =>
+    sort === 1 ? a.price - b.price : sort === 2 ? b.price - a.price : sort === 3 ? b.rating - a.rating : 0,
+  );
 
   return (
     <View style={[s.root, { paddingTop: top + 12 }]}>
       <View style={s.row}>
-        <Pressable onPress={back} hitSlop={12}>
+        <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel="Назад">
           <Ionicons name="chevron-back" size={24} color={colors.primary} />
         </Pressable>
         <View style={s.field}>
           <Ionicons name="search" size={16} color={colors.text} />
-          <Text style={s.query}>{filterStore.query}</Text>
+          <Text style={s.query}>{query}</Text>
         </View>
       </View>
 
@@ -45,6 +49,20 @@ export default function Results({ go, back }: ScreenProps) {
         </Pressable>
       </View>
 
+      <Text style={s.found}>
+        {items.length > 0
+          ? `Найдено ${items.length} ${plural(items.length, 'товар', 'товара', 'товаров')}`
+          : 'Ничего не найдено'}
+      </Text>
+
+      {items.length === 0 && (
+        <View style={s.empty}>
+          <Ionicons name="search-outline" size={40} color={colors.tintDeep} />
+          <Text style={s.emptyText}>Попробуйте другой запрос или ослабьте фильтры.</Text>
+          {count > 0 && <Button title="Сбросить фильтры" variant="outline" onPress={() => setFilters(emptyFilters())} style={s.emptyBtn} />}
+        </View>
+      )}
+
       <ScrollView contentContainerStyle={[s.grid, { paddingBottom: bottom + 20 }]} showsVerticalScrollIndicator={false}>
         {items.map((p) => (
           <Pressable key={p.id} style={s.card} onPress={() => go('product', { productId: p.id })}>
@@ -52,7 +70,10 @@ export default function Results({ go, back }: ScreenProps) {
               <Ionicons name="image-outline" size={26} color={colors.tintDeep} />
             </View>
             <Text style={s.name} numberOfLines={1}>{p.name}</Text>
-            <Text style={s.price}>{money(p.price)}</Text>
+            <View style={s.meta}>
+              <Text style={s.price}>{money(p.price)}</Text>
+              <Text style={s.rating}>★ {p.rating.toFixed(1).replace('.', ',')}</Text>
+            </View>
           </Pressable>
         ))}
       </ScrollView>
@@ -95,9 +116,15 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   badgeText: { fontSize: 9, fontWeight: '700', color: '#fff' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 20, paddingTop: 16 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 20, paddingTop: 10 },
   card: { width: '47.8%', backgroundColor: colors.card, borderRadius: 10, overflow: 'hidden', paddingBottom: 10 },
   img: { height: 100, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' },
   name: { fontSize: 11, color: colors.text, marginTop: 10, paddingHorizontal: 10 },
-  price: { fontSize: 12, fontWeight: '700', color: colors.text, marginTop: 4, paddingHorizontal: 10 },
+  meta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4, paddingHorizontal: 10 },
+  price: { fontSize: 12, fontWeight: '700', color: colors.text },
+  rating: { fontSize: 11, color: colors.muted },
+  found: { fontSize: 11, color: colors.muted, paddingHorizontal: 20, marginTop: 12 },
+  empty: { alignItems: 'center', paddingHorizontal: 40, paddingTop: 40, gap: 12 },
+  emptyText: { fontSize: 13, color: colors.muted, textAlign: 'center' },
+  emptyBtn: { alignSelf: 'stretch' },
 });

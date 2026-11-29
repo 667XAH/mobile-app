@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import type { ScrollViewInstance } from 'react-native';
 import {
   NativeScrollEvent,
   NativeSyntheticEvent,
@@ -28,7 +29,7 @@ export default function Shop({ go, reset }: ScreenProps) {
   const count = cartCount(lines);
   const [page, setPage] = useState(0);
   const [onlyLiked, setOnlyLiked] = useState(false);
-  const pager = useRef<ScrollView>(null);
+  const pager = useRef<ScrollViewInstance>(null);
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
     setPage(Math.round(e.nativeEvent.contentOffset.x / width));

@@ -1,14 +1,41 @@
+import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import SoftField, { soft } from '../components/SoftField';
 import TopBar from '../components/TopBar';
+import {
+  checkBirthday,
+  checkEmail,
+  checkName,
+  checkNewPassword,
+  checkPhone,
+  firstError,
+  formatBirthday,
+} from '../utils/validate';
 import type { IconName, ScreenProps } from '../types';
 
 const social: IconName[] = ['logo-google', 'logo-facebook', 'finger-print'];
 
 export default function NewAccount({ go, back }: ScreenProps) {
   const { bottom } = useSafeAreaInsets();
+  const [form, setForm] = useState({ name: '', password: '', email: '', phone: '', birthday: '' });
+  const [tried, setTried] = useState(false);
+  const set = (k: keyof typeof form) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
+
+  const errors = {
+    name: checkName(form.name),
+    password: checkNewPassword(form.password),
+    email: checkEmail(form.email),
+    phone: checkPhone(form.phone),
+    birthday: checkBirthday(form.birthday),
+  };
+  const err = (k: keyof typeof errors) => (tried ? errors[k] : undefined);
+
+  const submit = () => {
+    setTried(true);
+    if (!firstError(errors)) go('password');
+  };
 
   return (
     <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -19,25 +46,49 @@ export default function NewAccount({ go, back }: ScreenProps) {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[s.scroll, { paddingBottom: bottom + 24 }]}
       >
-        <SoftField label="Полное имя" placeholder="Иван Иванов" style={s.field} />
-        <SoftField label="Пароль" placeholder="••••••••••••" secure style={s.field} />
+        <SoftField
+          label="Полное имя"
+          placeholder="Иван Иванов"
+          value={form.name}
+          onChangeText={set('name')}
+          error={err('name')}
+          style={s.field}
+        />
+        <SoftField
+          label="Пароль"
+          placeholder="••••••••••••"
+          secure
+          value={form.password}
+          onChangeText={set('password')}
+          error={err('password')}
+          style={s.field}
+        />
         <SoftField
           label="Электронная почта"
           placeholder="example@example.com"
           keyboardType="email-address"
           autoCapitalize="none"
+          value={form.email}
+          onChangeText={set('email')}
+          error={err('email')}
           style={s.field}
         />
         <SoftField
           label="Номер телефона"
           placeholder="+7 700 000 00 00"
           keyboardType="phone-pad"
+          value={form.phone}
+          onChangeText={set('phone')}
+          error={err('phone')}
           style={s.field}
         />
         <SoftField
           label="Дата рождения"
           placeholder="ДД / ММ / ГГГГ"
           keyboardType="number-pad"
+          value={form.birthday}
+          onChangeText={(v) => set('birthday')(formatBirthday(v))}
+          error={err('birthday')}
           style={s.field}
         />
 
@@ -47,7 +98,7 @@ export default function NewAccount({ go, back }: ScreenProps) {
           <Text style={s.link}>Политикой конфиденциальности</Text>
         </Text>
 
-        <Pressable style={({ pressed }) => [s.button, pressed && { opacity: 0.85 }]} onPress={() => go('password')}>
+        <Pressable style={({ pressed }) => [s.button, pressed && { opacity: 0.85 }]} onPress={submit}>
           <Text style={s.buttonText}>Зарегистрироваться</Text>
         </Pressable>
 

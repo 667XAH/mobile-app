@@ -33,13 +33,17 @@ export type Route =
   | 'rates'
   | 'crypto'
   | 'articles'
-  | 'article';
+  | 'article'
+  | 'orders';
 
 export type Params = {
   chatId?: string;
   chatName?: string;
   productId?: string;
   title?: string;
+  // Экран ввода кода: на какую почту отправлен код и зачем (регистрация или сброс пароля)
+  email?: string;
+  purpose?: 'signup' | 'reset';
 };
 
 export type ScreenProps = {

@@ -10,10 +10,10 @@ export default function TopBar({ title, onBack }: Props) {
 
   return (
     <View style={[s.bar, { paddingTop: top + 10 }]}>
-      <Pressable onPress={onBack} hitSlop={12} style={s.side}>
+      <Pressable onPress={onBack} hitSlop={12} accessibilityRole="button" accessibilityLabel="Назад" style={s.side}>
         <Ionicons name="chevron-back" size={24} color={soft.blue} />
       </Pressable>
-      <Text style={s.title}>{title}</Text>
+      <Text accessibilityRole="header" style={s.title}>{title}</Text>
       <View style={s.side} />
     </View>
   );
